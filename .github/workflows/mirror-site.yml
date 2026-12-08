@@ -1,0 +1,43 @@
+name: Mirror site from surge
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download app files
+        run: |
+          set -euo pipefail
+          BASE=https://basel-with-us.surge.sh
+          mkdir -p icons
+          for f in index.html styles.css i18n.js app.js lib-data.js lib-views.js lib-tools.js lib-parse.js basel.js lib-voice.js lib-run.js lib-flows.js lib-plus.js sw.js manifest.webmanifest icons/icon-192.png icons/apple-touch-icon.png; do
+            curl -fsSL "$BASE/$f" -o "$f"
+          done
+          ls -la . icons
+
+      - name: Generate icons and fix manifest references
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          convert icons/icon-192.png -resize 512x512 icons/icon-512.png
+          convert icons/icon-192.png -resize 410x410 -background '#08080b' -gravity center -extent 512x512 icons/icon-maskable-512.png
+          mv manifest.webmanifest manifest.json
+          sed -i 's|href="manifest.webmanifest"|href="manifest.json"|' index.html
+          sed -i "s|'./manifest.webmanifest'|'./manifest.json'|; s|bwu-v6|bwu-v7|" sw.js
+
+      - name: Commit mirrored site
+        run: |
+          set -euo pipefail
+          git config user.name "lumierabeauty"
+          git config user.email "baselali422@gmail.com"
+          git add -A
+          git commit -m "Mirror Basel With Us app from surge.sh"
+          git push
